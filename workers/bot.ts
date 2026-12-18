@@ -304,7 +304,7 @@ export async function runBotForUser(userId: string): Promise<BotRunResult> {
 
       const captchaVisible = await page
         .locator(
-          "input[placeholder*='captcha' i], input[name*='captcha' i], #captcha, .captcha, .g-recaptcha, .cf-turnstile"
+          "#captcha_input, #captchaImg, input[placeholder*='captcha' i], input[name*='captcha' i], #captcha, .captcha, .g-recaptcha, .cf-turnstile"
         )
         .first()
         .isVisible({ timeout: 1500 })
