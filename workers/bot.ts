@@ -57,7 +57,8 @@ const DESKTOP_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36";
 
 async function createHeadlessContext(
-  userDataDir?: string
+  userDataDir?: string,
+  storageStatePath?: string
 ): Promise<{ browser: Browser | null; context: BrowserContext }> {
   if (userDataDir) {
     try {
@@ -69,7 +70,7 @@ async function createHeadlessContext(
       });
       return { browser: null, context };
     } catch {
-      // Fallback to ephemeral browser context if persistent launch fails
+      // Fallback to ephemeral browser context (with saved storageState if present)
     }
   }
 
@@ -77,9 +78,11 @@ async function createHeadlessContext(
     headless: true,
     args: LINUX_CHROMIUM_ARGS,
   });
+  const hasState = storageStatePath && fs.existsSync(storageStatePath);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     userAgent: DESKTOP_USER_AGENT,
+    ...(hasState ? { storageState: storageStatePath } : {}),
   });
   return { browser, context };
 }
@@ -258,7 +261,8 @@ export async function runBotForUser(userId: string): Promise<BotRunResult> {
 
   try {
     const userDataDir = getUserSessionDir(user.id);
-    const launched = await createHeadlessContext(userDataDir);
+    const authStatePath = path.join(userDataDir, "auth.json");
+    const launched = await createHeadlessContext(userDataDir, authStatePath);
     browser = launched.browser;
     context = launched.context;
 
@@ -280,9 +284,23 @@ export async function runBotForUser(userId: string): Promise<BotRunResult> {
       (await page.locator("#inputEmail").isVisible({ timeout: 2000 }).catch(() => false));
 
     if (isLoginPage) {
-      console.log(`[Bot][${accountIdentifier}] Login required. Filling credentials...`);
+      console.log(`[Bot][${accountIdentifier}] Login required. Checking for CAPTCHA...`);
       await page.waitForLoadState("load", { timeout: 15000 }).catch(() => {});
       await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
+
+      const captchaVisible = await page
+        .locator(
+          "input[placeholder*='captcha' i], input[name*='captcha' i], #captcha, .captcha, .g-recaptcha, .cf-turnstile"
+        )
+        .first()
+        .isVisible({ timeout: 1500 })
+        .catch(() => false);
+
+      if (captchaVisible) {
+        throw new Error(
+          "Session expired & CAPTCHA required on xpr3t.com — manual login needed."
+        );
+      }
 
       const plainPassword = decryptTargetPassword(user.encryptedPassword);
       if (!plainPassword) {
@@ -393,6 +411,9 @@ export async function runBotForUser(userId: string): Promise<BotRunResult> {
     }
 
     const stats = await extractDashboardStats(page);
+
+    // Save fresh storageState (auth.json) so future runs can open Dashboard directly
+    await context.storageState({ path: authStatePath }).catch(() => {});
 
     const durationMs = Date.now() - startTime;
     const executedAt = new Date();
