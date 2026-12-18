@@ -60,6 +60,22 @@ async function createHeadlessContext(
   userDataDir?: string,
   storageStatePath?: string
 ): Promise<{ browser: Browser | null; context: BrowserContext }> {
+  const hasState = storageStatePath && fs.existsSync(storageStatePath);
+
+  // If an explicit storageState JSON file exists, load it into an isolated browser context
+  if (hasState) {
+    const browser = await chromium.launch({
+      headless: true,
+      args: LINUX_CHROMIUM_ARGS,
+    });
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      userAgent: DESKTOP_USER_AGENT,
+      storageState: storageStatePath,
+    });
+    return { browser, context };
+  }
+
   if (userDataDir) {
     try {
       const context = await chromium.launchPersistentContext(userDataDir, {
@@ -70,7 +86,7 @@ async function createHeadlessContext(
       });
       return { browser: null, context };
     } catch {
-      // Fallback to ephemeral browser context (with saved storageState if present)
+      // Fallback to ephemeral browser context
     }
   }
 
@@ -78,11 +94,9 @@ async function createHeadlessContext(
     headless: true,
     args: LINUX_CHROMIUM_ARGS,
   });
-  const hasState = storageStatePath && fs.existsSync(storageStatePath);
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     userAgent: DESKTOP_USER_AGENT,
-    ...(hasState ? { storageState: storageStatePath } : {}),
   });
   return { browser, context };
 }
@@ -298,7 +312,7 @@ export async function runBotForUser(userId: string): Promise<BotRunResult> {
 
       if (captchaVisible) {
         throw new Error(
-          "Session expired & CAPTCHA required on xpr3t.com — manual login needed."
+          "Session expired — manual CAPTCHA login required"
         );
       }
 
@@ -533,9 +547,122 @@ export async function runAllActiveUsers(): Promise<BotRunResult[]> {
 
   const results: BotRunResult[] = [];
   for (const user of activeUsers) {
-    const result = await runBotForUser(user.id);
-    results.push(result);
+    try {
+      const result = await runBotForUser(user.id);
+      results.push(result);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      console.error(`[Worker][${user.xpr3tUsername || user.email}] Error (continuing loop): ${msg}`);
+      results.push({
+        userId: user.id,
+        username: user.xpr3tUsername || user.email,
+        success: false,
+        message: msg,
+        durationMs: 0,
+        executedAt: new Date(),
+      });
+    }
   }
+  return results;
+}
+
+export interface MultiAccountConfigEntry {
+  id: string;
+  name: string;
+  storageState: string;
+}
+
+export interface MultiAccountResult {
+  id: string;
+  name: string;
+  status: "success" | "expired" | "failed";
+  message: string;
+}
+
+/**
+ * Runs a sequential loop over accounts listed in accounts.config.json (e.g. auth-acc1.json ... auth-acc6.json).
+ * If one account's session has expired and redirects to Sign-in.html, only that account is marked
+ * "Session expired — manual CAPTCHA login required" while remaining accounts continue cleanly.
+ */
+export async function runMultiAccountConfig(
+  configPath = path.resolve(process.cwd(), "accounts.config.json")
+): Promise<MultiAccountResult[]> {
+  if (!fs.existsSync(configPath)) {
+    throw new Error(`Config file not found: ${configPath}`);
+  }
+
+  const accounts: MultiAccountConfigEntry[] = JSON.parse(
+    fs.readFileSync(configPath, "utf-8")
+  );
+  const results: MultiAccountResult[] = [];
+
+  for (const acc of accounts) {
+    const statePath = path.resolve(process.cwd(), acc.storageState);
+    if (!fs.existsSync(statePath)) {
+      const msg = `Session file missing (${acc.storageState}) — manual CAPTCHA login required`;
+      console.warn(`[MultiBot][${acc.name}] ${msg}`);
+      results.push({ id: acc.id, name: acc.name, status: "expired", message: msg });
+      continue;
+    }
+
+    let browser: Browser | null = null;
+    let context: BrowserContext | null = null;
+    try {
+      const launched = await createHeadlessContext(undefined, statePath);
+      browser = launched.browser;
+      context = launched.context;
+
+      const page =
+        context.pages().length > 0 ? context.pages()[0] : await context.newPage();
+
+      await page.goto("https://xpr3t.com/Jmd810vPa67mEL/Dashboard.html", {
+        waitUntil: "load",
+        timeout: 30000,
+      });
+      await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+
+      if (page.url().includes("Sign-in.html")) {
+        const msg = "Session expired — manual CAPTCHA login required";
+        console.warn(`[MultiBot][${acc.name}] ${msg}`);
+        results.push({ id: acc.id, name: acc.name, status: "expired", message: msg });
+        continue;
+      }
+
+      const modalClose = page.locator(".cfx-modal-close, button.confirm").first();
+      if (await modalClose.isVisible({ timeout: 2000 }).catch(() => false)) {
+        await modalClose.click().catch(() => {});
+      }
+
+      const arbitrageBtn = page.locator("#btnArbitrageStart");
+      await arbitrageBtn.waitFor({ state: "visible", timeout: 10000 }).catch(() => {});
+      const btnText = (await arbitrageBtn.textContent().catch(() => ""))?.trim() || "";
+
+      let msg = "";
+      if (btnText.toLowerCase().includes("start")) {
+        await arbitrageBtn.click();
+        await page.waitForTimeout(3000);
+        msg = "Clicked Start Engine successfully!";
+      } else if (btnText.toLowerCase().includes("view trade")) {
+        msg = "Engine already active for today (View Trade).";
+      } else {
+        msg = `Dashboard loaded (button: "${btnText || "Active"}")`;
+      }
+
+      await context.storageState({ path: statePath }).catch(() => {});
+      console.log(`[MultiBot][${acc.name}] SUCCESS: ${msg}`);
+      results.push({ id: acc.id, name: acc.name, status: "success", message: msg });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Unknown error";
+      console.error(`[MultiBot][${acc.name}] FAILED: ${msg}`);
+      results.push({ id: acc.id, name: acc.name, status: "failed", message: msg });
+    } finally {
+      if (context) await context.close().catch(() => {});
+      if (browser) await browser.close().catch(() => {});
+    }
+  }
+
+  console.table(results);
   return results;
 }
 
@@ -583,8 +710,20 @@ const isMainModule =
     : process.argv[1]?.replace(/\\/g, "/").endsWith("workers/bot.ts");
 
 if (isMainModule) {
+  const runMulti = process.argv.includes("--multi");
   const runOnce = process.argv.includes("--once");
-  if (runOnce) {
+
+  if (runMulti) {
+    runMultiAccountConfig()
+      .then(() => {
+        console.log("[MultiBot] Sequential multi-account execution complete.");
+        process.exit(0);
+      })
+      .catch((err) => {
+        console.error("[MultiBot] Fatal error:", err);
+        process.exit(1);
+      });
+  } else if (runOnce) {
     runAllActiveUsers()
       .then(() => {
         console.log("[Worker] Single execution complete.");

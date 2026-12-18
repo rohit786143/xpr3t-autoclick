@@ -1,0 +1,32 @@
+[
+  {
+    "id": "acc1",
+    "name": "Account 1",
+    "storageState": ".playwright-sessions/auth-acc1.json"
+  },
+  {
+    "id": "acc2",
+    "name": "Account 2",
+    "storageState": ".playwright-sessions/auth-acc2.json"
+  },
+  {
+    "id": "acc3",
+    "name": "Account 3",
+    "storageState": ".playwright-sessions/auth-acc3.json"
+  },
+  {
+    "id": "acc4",
+    "name": "Account 4",
+    "storageState": ".playwright-sessions/auth-acc4.json"
+  },
+  {
+    "id": "acc5",
+    "name": "Account 5",
+    "storageState": ".playwright-sessions/auth-acc5.json"
+  },
+  {
+    "id": "acc6",
+    "name": "Account 6",
+    "storageState": ".playwright-sessions/auth-acc6.json"
+  }
+]
