@@ -11,20 +11,27 @@ async function main() {
     where: { email: "admin@himachalpradeshlive.com" },
   });
 
+  const xpr3tPass = "Sagar@301089";
+  const hashedXpr3tPass = await hashPassword(xpr3tPass);
+  const encryptedXpr3tPass = encryptTargetPassword(xpr3tPass);
+
   // Upsert Master Admin account
   const admin = await prisma.user.upsert({
     where: { email: adminEmail },
     update: {
       portalPassword: hashedAdminPassword,
       role: "admin",
+      xpr3tUsername: "XP71457513",
+      xpr3tPassword: hashedXpr3tPass,
+      encryptedPassword: encryptedXpr3tPass,
     },
     create: {
       email: adminEmail,
       portalPassword: hashedAdminPassword,
       role: "admin",
       xpr3tUsername: "XP71457513",
-      xpr3tPassword: await hashPassword("Sagar@301089"),
-      encryptedPassword: encryptTargetPassword("Sagar@301089"),
+      xpr3tPassword: hashedXpr3tPass,
+      encryptedPassword: encryptedXpr3tPass,
       status: "active",
     },
   });
