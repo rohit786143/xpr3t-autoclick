@@ -23,6 +23,8 @@ export async function GET() {
       role: u.role,
       xpr3tUsername: u.xpr3tUsername,
       xpr3tName: u.xpr3tName,
+      assetBalance: u.assetBalance,
+      mainWallet: u.mainWallet,
       targetWebsiteUrl: u.targetWebsiteUrl || DEFAULT_TARGET_URL,
       buttonSelector: u.buttonSelector,
       status: u.status,

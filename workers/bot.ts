@@ -6,6 +6,8 @@ import { decryptTargetPassword } from "../lib/crypto";
 
 export interface DashboardStats {
   xpr3tName?: string;
+  assetBalance?: string;
+  mainWallet?: string;
   totalDeposit?: string;
   totalWithdraw?: string;
   totalIncome?: string;
@@ -133,6 +135,8 @@ async function extractDashboardStats(page: Page): Promise<DashboardStats> {
       };
       return {
         xpr3tName: readVal("#MemIDC_Name"),
+        assetBalance: readVal("#DWalletBalance"),
+        mainWallet: readVal("#BWalletBalance"),
         totalDeposit: readVal("#totalDeposit"),
         totalWithdraw: readVal("#totalWithdraw"),
         totalIncome: readVal("#TotalIncome2"),
@@ -449,6 +453,8 @@ export async function runBotForUser(userId: string): Promise<BotRunResult> {
           lastRunStatus: "success",
           lastRunMessage: finalMessage,
           ...(stats.xpr3tName ? { xpr3tName: stats.xpr3tName } : {}),
+          ...(stats.assetBalance ? { assetBalance: stats.assetBalance } : {}),
+          ...(stats.mainWallet ? { mainWallet: stats.mainWallet } : {}),
           ...(stats.totalDeposit ? { totalDeposit: stats.totalDeposit } : {}),
           ...(stats.totalWithdraw ? { totalWithdraw: stats.totalWithdraw } : {}),
           ...(stats.totalIncome ? { totalIncome: stats.totalIncome } : {}),

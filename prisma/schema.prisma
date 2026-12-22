@@ -27,6 +27,8 @@ model User {
   lastRunMessage    String?
 
   // XPR3T Dashboard financial summary
+  assetBalance      String?
+  mainWallet        String?
   totalDeposit      String?
   totalWithdraw     String?
   totalIncome       String?

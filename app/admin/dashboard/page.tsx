@@ -35,6 +35,8 @@ interface BotUser {
   role: string;
   xpr3tUsername: string | null;
   xpr3tName?: string | null;
+  assetBalance?: string | null;
+  mainWallet?: string | null;
   targetWebsiteUrl: string;
   buttonSelector: string;
   status: "active" | "inactive";
@@ -440,6 +442,7 @@ export default function AdminDashboardPage() {
               <thead className="bg-slate-50 text-xs font-semibold text-slate-500 uppercase tracking-wider border-b border-slate-200">
                 <tr>
                   <th className="py-3 px-6">XPR3T Username</th>
+                  <th className="py-3 px-6">Balances (Admin Only)</th>
                   <th className="py-3 px-6">Auto-Click Status</th>
                   <th className="py-3 px-6">Daily Run &amp; Click Detail</th>
                   <th className="py-3 px-6 text-right">Actions</th>
@@ -448,7 +451,7 @@ export default function AdminDashboardPage() {
               <tbody className="divide-y divide-slate-100">
                 {users.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="py-12 text-center text-slate-400">
+                    <td colSpan={5} className="py-12 text-center text-slate-400">
                       {loading ? "Loading users..." : "No users have logged in yet."}
                     </td>
                   </tr>
@@ -480,6 +483,24 @@ export default function AdminDashboardPage() {
                           <div className="text-xs text-slate-400 mt-1">
                             First login: {new Date(user.createdAt).toLocaleDateString("en-IN")}
                             {user.role === "admin" && ` • ${user.email}`}
+                          </div>
+                        </td>
+
+                        {/* Balances (Admin Only) */}
+                        <td className="py-4 px-6 font-mono text-xs">
+                          <div className="space-y-1">
+                            <div className="text-slate-700">
+                              <span className="font-sans text-slate-400 mr-1">Asset:</span>
+                              <span className="font-bold text-indigo-700">
+                                {user.assetBalance || "-"}
+                              </span>
+                            </div>
+                            <div className="text-slate-700">
+                              <span className="font-sans text-slate-400 mr-1">Main:</span>
+                              <span className="font-bold text-emerald-700">
+                                {user.mainWallet || "-"}
+                              </span>
+                            </div>
                           </div>
                         </td>
 
