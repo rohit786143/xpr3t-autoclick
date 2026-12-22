@@ -107,15 +107,22 @@ async function createHeadlessContext(
  */
 async function extractDashboardStats(page: Page): Promise<DashboardStats> {
   try {
-    // Wait briefly for AJAX counters to replace placeholder "..."
+    // Wait briefly for AJAX counters & member name (#MemIDC_Name) to replace placeholder "..."
     await page
       .waitForFunction(
         () => {
-          const el = document.querySelector("#totalDeposit");
-          const txt = el?.textContent?.trim() || "";
-          return txt.length > 0 && txt !== "...";
+          const nameEl = document.querySelector("#MemIDC_Name");
+          const nameTxt = nameEl?.textContent?.trim() || "";
+          const depEl = document.querySelector("#totalDeposit");
+          const depTxt = depEl?.textContent?.trim() || "";
+          return (
+            nameTxt.length > 0 &&
+            nameTxt !== "..." &&
+            depTxt.length > 0 &&
+            depTxt !== "..."
+          );
         },
-        { timeout: 6000 }
+        { timeout: 8000 }
       )
       .catch(() => {});
 
