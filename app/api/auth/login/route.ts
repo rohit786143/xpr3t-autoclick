@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/db";
 import { verifyPassword, hashPassword, encryptTargetPassword } from "@/lib/crypto";
 import { signSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth";
-import { verifyXpr3tLogin } from "@/workers/bot";
 
 export async function POST(request: NextRequest) {
   try {
@@ -64,59 +63,32 @@ export async function POST(request: NextRequest) {
       return response;
     }
 
-    // 2. Direct XPR3T Login: verify live credentials against https://xpr3t.com/Sign-in.html
-    const verification = await verifyXpr3tLogin(rawIdentifier, password);
-    if (!verification.valid) {
-      return NextResponse.json(
-        { error: verification.error || "Wrong XPR3T username or password." },
-        { status: 401 }
-      );
-    }
-
-    // 3. Credentials verified! Upsert user record in database
-    const hashed = await hashPassword(password);
-    const encrypted = encryptTargetPassword(password);
+    // 2. Check if user already exists in portal database (by XPR3T ID or synthetic email)
     const syntheticEmail = `${lowerIdentifier}@xpr3t.user`;
-
     let user = await prisma.user.findFirst({
       where: {
         OR: [
           { xpr3tUsername: rawIdentifier },
           { xpr3tUsername: rawIdentifier.toUpperCase() },
+          { xpr3tUsername: lowerIdentifier },
           { email: syntheticEmail },
         ],
       },
     });
 
-    const statsData = {
-      ...(verification.stats?.totalDeposit
-        ? { totalDeposit: verification.stats.totalDeposit }
-        : {}),
-      ...(verification.stats?.totalWithdraw
-        ? { totalWithdraw: verification.stats.totalWithdraw }
-        : {}),
-      ...(verification.stats?.totalIncome
-        ? { totalIncome: verification.stats.totalIncome }
-        : {}),
-      ...(verification.stats?.totalDeposit ||
-      verification.stats?.totalWithdraw ||
-      verification.stats?.totalIncome
-        ? { statsUpdatedAt: new Date() }
-        : {}),
-    };
-
     if (user) {
-      user = await prisma.user.update({
-        where: { id: user.id },
-        data: {
-          xpr3tUsername: rawIdentifier,
-          portalPassword: hashed,
-          xpr3tPassword: hashed,
-          encryptedPassword: encrypted,
-          ...statsData,
-        },
-      });
+      const isValidPassword = await verifyPassword(password, user.portalPassword);
+      if (!isValidPassword) {
+        return NextResponse.json(
+          { error: "Wrong username or password." },
+          { status: 401 }
+        );
+      }
     } else {
+      // 3. New user: create portal account directly with their XPR3T ID & Password
+      const hashed = await hashPassword(password);
+      const encrypted = encryptTargetPassword(password);
+
       user = await prisma.user.create({
         data: {
           email: syntheticEmail,
@@ -126,7 +98,6 @@ export async function POST(request: NextRequest) {
           xpr3tPassword: hashed,
           encryptedPassword: encrypted,
           status: "inactive",
-          ...statsData,
         },
       });
     }
