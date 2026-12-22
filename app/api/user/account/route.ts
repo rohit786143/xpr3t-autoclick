@@ -57,6 +57,7 @@ export async function GET() {
         email: user.email,
         role: user.role,
         xpr3tUsername: user.xpr3tUsername,
+        xpr3tName: user.xpr3tName,
         status: user.status,
         lastRunAt: user.lastRunAt,
         lastRunStatus: user.lastRunStatus,

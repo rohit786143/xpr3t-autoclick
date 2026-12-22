@@ -15,6 +15,7 @@ model User {
   
   // Single linked XPR3T account (Added by user after login)
   xpr3tUsername     String?
+  xpr3tName         String?   // Member full name from XPR3T Dashboard (#MemIDC_Name)
   xpr3tPassword     String?   // Hashed for records
   encryptedPassword String?   // AES-256-GCM encrypted for Playwright automated login
   targetWebsiteUrl  String    @default("https://xpr3t.com/Sign-in.html")

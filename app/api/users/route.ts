@@ -22,6 +22,7 @@ export async function GET() {
       email: u.email,
       role: u.role,
       xpr3tUsername: u.xpr3tUsername,
+      xpr3tName: u.xpr3tName,
       targetWebsiteUrl: u.targetWebsiteUrl || DEFAULT_TARGET_URL,
       buttonSelector: u.buttonSelector,
       status: u.status,

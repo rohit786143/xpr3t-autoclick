@@ -34,6 +34,7 @@ interface BotUser {
   email: string;
   role: string;
   xpr3tUsername: string | null;
+  xpr3tName?: string | null;
   targetWebsiteUrl: string;
   buttonSelector: string;
   status: "active" | "inactive";
@@ -459,8 +460,13 @@ export default function AdminDashboardPage() {
 
                     return (
                       <tr key={user.id} className="hover:bg-slate-50/60 transition">
-                        {/* XPR3T Username */}
+                        {/* XPR3T Username & Member Name */}
                         <td className="py-4 px-6">
+                          {user.xpr3tName && (
+                            <div className="font-bold text-slate-900 text-sm mb-1">
+                              {user.xpr3tName}
+                            </div>
+                          )}
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
                               {user.xpr3tUsername || user.email}

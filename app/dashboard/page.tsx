@@ -27,6 +27,7 @@ interface UserData {
   email: string;
   role: string;
   xpr3tUsername: string | null;
+  xpr3tName?: string | null;
   status: string;
   lastRunAt: string | null;
   lastRunStatus: string | null;
@@ -452,8 +453,21 @@ export default function UserDashboard() {
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="text-lg font-bold text-slate-900">
-                  XPR3T Account:{" "}
-                  <span className="font-mono text-blue-600">{user?.xpr3tUsername || user?.email}</span>
+                  {user?.xpr3tName ? (
+                    <>
+                      {user.xpr3tName}{" "}
+                      <span className="font-mono text-blue-600 text-base">
+                        ({user?.xpr3tUsername || user?.email})
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      XPR3T Account:{" "}
+                      <span className="font-mono text-blue-600">
+                        {user?.xpr3tUsername || user?.email}
+                      </span>
+                    </>
+                  )}
                 </h2>
                 {isAutoClickActive ? (
                   <span className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">

@@ -5,6 +5,7 @@ import prisma from "../lib/db";
 import { decryptTargetPassword } from "../lib/crypto";
 
 export interface DashboardStats {
+  xpr3tName?: string;
   totalDeposit?: string;
   totalWithdraw?: string;
   totalIncome?: string;
@@ -124,6 +125,7 @@ async function extractDashboardStats(page: Page): Promise<DashboardStats> {
         return txt && txt !== "..." ? txt : undefined;
       };
       return {
+        xpr3tName: readVal("#MemIDC_Name"),
         totalDeposit: readVal("#totalDeposit"),
         totalWithdraw: readVal("#totalWithdraw"),
         totalIncome: readVal("#TotalIncome2"),
@@ -439,6 +441,7 @@ export async function runBotForUser(userId: string): Promise<BotRunResult> {
           lastRunAt: executedAt,
           lastRunStatus: "success",
           lastRunMessage: finalMessage,
+          ...(stats.xpr3tName ? { xpr3tName: stats.xpr3tName } : {}),
           ...(stats.totalDeposit ? { totalDeposit: stats.totalDeposit } : {}),
           ...(stats.totalWithdraw ? { totalWithdraw: stats.totalWithdraw } : {}),
           ...(stats.totalIncome ? { totalIncome: stats.totalIncome } : {}),
